@@ -126,7 +126,7 @@ html{background:var(--bg);min-height:100%}
 <div id="list"></div>
 <button class="row" id="all"></button>
 </main>
-<main id="p2" hidden><h1>Assinaturas</h1><div class="bar"><span></span><button class="chip" id="sort2"></button></div><div id="l2"></div><h3>Dados</h3><label>Cotação do dólar (R$)<input id="cot" type="number" step="0.01" min="0"></label>
+<main id="p2" hidden><h1>Assinaturas</h1><div class="bar"><span></span><button class="chip" id="sort2"></button></div><button class="row" id="add2" style="justify-content:center;background:var(--card);border-radius:14px;padding:14px;font-weight:600">+ Adicionar assinatura</button><div id="l2"></div><h3>Dados</h3><label>Cotação do dólar (R$)<input id="cot" type="number" step="0.01" min="0"></label>
 <div class="acts"><button id="exp">Exportar backup</button><button id="imp">Importar</button></div><input id="impf" type="file" accept=".json,application/json" hidden></main>
 <nav><button data-tab="0" class="on">Calendário</button><button data-tab="1">Assinaturas</button></nav>
 <dialog id="sheet"></dialog>
@@ -298,6 +298,7 @@ $('#impf').onchange=async e=>{
  }catch(x){btn.textContent='Arquivo inválido'}
  e.target.value='';
 };
+$('#add2').onclick=()=>open();
 $('#cot').value=rate||'';
 $('#cot').onchange=e=>{setRate(+e.target.value||0);render()};
 $('#ics').onclick=()=>{
