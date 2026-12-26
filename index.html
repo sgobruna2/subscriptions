@@ -54,7 +54,7 @@ dialog[open]{animation:up .42s cubic-bezier(.32,.72,0,1)}
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:20px;width:min(340px,92vw)}
 dialog::backdrop{background:#0006}
 label{display:block;font-size:13px;color:var(--mute);margin-top:12px}
-input{width:100%;background:var(--chip);border:0;border-radius:10px;padding:10px;margin-top:4px}
+select,input{width:100%;background:var(--chip);border:0;border-radius:10px;padding:10px;margin-top:4px}
 input[type=color]{height:42px;padding:4px}
 .acts{display:flex;gap:8px;margin-top:18px}.acts button{flex:1;padding:11px;border-radius:12px;background:var(--chip)}
 .acts .ok{background:var(--ink);color:var(--card)}
@@ -114,6 +114,8 @@ html[data-l] .rings i{box-shadow:0 3px 0 #0002}
 html[data-l] nav{box-shadow:0 6px 24px #0002}
 html[data-l] body::before{content:'';position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#121214;z-index:10}
 #theme{font-size:20px;margin-left:auto;margin-right:12px}
+select{border:0;border-radius:10px;padding:10px;margin-top:4px;background:var(--chip);color:var(--ink);font:inherit}
+[hidden]{display:none!important}
 html{background:var(--bg);min-height:100%}
 </style></head><body>
 <main>
@@ -124,22 +126,28 @@ html{background:var(--bg);min-height:100%}
 <div id="list"></div>
 <button class="row" id="all"></button>
 </main>
-<main id="p2" hidden><h1>Assinaturas</h1><div class="bar"><span></span><button class="chip" id="sort2"></button></div><div id="l2"></div></main>
+<main id="p2" hidden><h1>Assinaturas</h1><div class="bar"><span></span><button class="chip" id="sort2"></button></div><div id="l2"></div><h3>Dados</h3><label>Cotação do dólar (R$)<input id="cot" type="number" step="0.01" min="0"></label>
+<div class="acts"><button id="exp">Exportar backup</button><button id="imp">Importar</button></div><input id="impf" type="file" accept=".json,application/json" hidden></main>
 <nav><button data-tab="0" class="on">Calendário</button><button data-tab="1">Assinaturas</button></nav>
 <dialog id="sheet"></dialog>
 <dialog id="dlg"><form method="dialog" id="f">
 <b id="ft"></b>
 <label>Nome<input name="n" required maxlength="30"></label>
-<label>Valor mensal (R$)<input name="p" type="number" step="0.01" min="0" required></label>
+<label>Cobrança<select name="freq"><option value="m">Mensal</option><option value="a">Anual</option></select></label>
+<label id="lm">Mês<input name="mon" type="number" min="1" max="12"></label>
+<label>Moeda<select name="cur"><option value="BRL">Real (R$)</option><option value="USD">Dólar (US$)</option></select></label>
+<label id="lr">Cotação do dólar (R$)<input name="rate" type="number" step="0.01" min="0.01"></label>
+<label>Valor<input name="p" type="number" step="0.01" min="0" required></label>
 <label>Dia da cobrança<input name="day" type="number" min="1" max="31" required></label>
 <label>Conta (opcional)<input name="acc" maxlength="24"></label>
 <label>Cor<input name="c" type="color"></label>
 <label>Ícone (imagem sua, opcional)<input name="img" type="file" accept="image/*"></label>
+<button type="button" class="chip" id="ics" style="margin-top:14px">Lembrar no Calendário do iPhone</button>
 <div class="acts"><button type="button" id="del">Excluir</button><button type="button" id="no">Cancelar</button><button class="ok">Salvar</button></div>
 </form></dialog>
 <script>
 const $=s=>document.querySelector(s),KEY='assinaturas-v1';
-let subs=[['Notion',10,2,'#222222'],['Google One',9.99,6,'#4285f4'],['Spotify',12.99,24,'#1db954'],['Figma',16,24,'#a259ff'],['Netflix',17.99,24,'#d81f26'],['Dropbox',11.99,28,'#0061ff']].map(([n,p,day,c],id)=>({id,n,p,day,c}));
+let subs=[];
 try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))subs=s}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(subs))}catch(e){}};
 const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -147,11 +155,11 @@ let view=new Date(today.getFullYear(),today.getMonth(),1),sel=null,byPrice=false
 const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const last=(y,m)=>new Date(y,m+1,0).getDate();
-const on=d=>subs.filter(s=>Math.min(s.day,last(d.getFullYear(),d.getMonth()))===d.getDate());
+const on=d=>subs.filter(s=>dueIn(s,d.getMonth())&&Math.min(s.day,last(d.getFullYear(),d.getMonth()))===d.getDate());
 const key=d=>d.getFullYear()+'-'+d.getMonth(),isPaid=(s,d)=>!!s.paid?.includes(key(d));
 function page2(){
  const y=today.getFullYear(),m=today.getMonth();
- const all=subs.map(s=>{const d=new Date(y,m,Math.min(s.day,last(y,m)));return{s,d,ok:isPaid(s,d)}}).sort((a,b)=>byPrice2?b.s.p-a.s.p:a.d-b.d);
+ const all=subs.filter(s=>dueIn(s,m)).map(s=>{const d=new Date(y,m,Math.min(s.day,last(y,m)));return{s,d,ok:isPaid(s,d)}}).sort((a,b)=>byPrice2?val(b.s)-val(a.s):a.d-b.d);
  const line=({s,d,ok})=>{
   const diff=Math.round((d-today)/864e5),dt=fmt(d,{weekday:'short',day:'numeric',month:'short'});
   const when=ok?'<b>✓</b> '+fmt(d,{day:'numeric',month:'short'}):diff<0?'<span class="late">Venceu '+dt+'</span>':(diff===0?'Hoje, ':diff===1?'Amanhã, ':'')+dt;
@@ -162,12 +170,16 @@ function page2(){
  $('#sort2').textContent=byPrice2?'Por valor ⌄':'Por data ⌄';
 }
 let byPrice2=false;
-const sum=a=>a.reduce((t,s)=>t+s.p,0);
+let rate=0;try{rate=+localStorage.getItem('cotacao')||0}catch(e){}
+const val=s=>s.cur==='USD'?s.p*rate:s.p;
+const setRate=v=>{rate=v;try{localStorage.setItem('cotacao',v)}catch(e){}};
+const dueIn=(s,m)=>s.freq!=='a'||s.mon===m+1;
+const sum=a=>a.reduce((t,s)=>t+val(s),0);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const anim=(el,k,o)=>el.animate(k,{easing:'cubic-bezier(.32,.72,0,1)',fill:'backwards',...o,duration:calm?0:o.duration});
 const icon=s=>s.img?`<img class="ic" alt="" src="${esc(s.img)}" style="--g:${s.c}">`:`<i class="ic" style="background:${s.c};--g:${s.c}">${esc([...s.n][0].toUpperCase())}</i>`;
 const icons=a=>`<span class="stack">${a.slice(0,3).map(icon).join('')}</span>`;
-const row=(s,sub)=>`<button class="row" data-id="${s.id}">${icon(s)}<div>${esc(s.n)}${sub?`<small>${sub}</small>`:''}</div>${money(s.p)}</button>`;
+const row=(s,sub)=>`<button class="row" data-id="${s.id}">${icon(s)}<div>${esc(s.n)}${sub?`<small>${sub}${s.cur==='USD'?' · US$ '+s.p.toFixed(2):''}${s.freq==='a'?' · anual':''}</small>`:''}</div>${money(val(s))}</button>`;
 const fmt=(d,o)=>d.toLocaleDateString('pt-BR',o);
 function render(){
  const y=view.getFullYear(),m=view.getMonth();
@@ -190,7 +202,7 @@ function render(){
  if(sel){const d=new Date(y,m,sel),a=on(d);up.push({d,a})}
  else for(let i=0;i<31;i++){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()+i+(cur?0:0)),b=cur?d:new Date(y,m,i+1),a=b.getMonth()===(cur?b.getMonth():m)?on(b):[];if(a.length)up.push({d:b,a})}
  const items=up.flatMap(({d,a})=>a.map(s=>({s,d})));
- if(byPrice)items.sort((a,b)=>b.s.p-a.s.p);
+ if(byPrice)items.sort((a,b)=>val(b.s)-val(a.s));
  $('#lt').textContent=sel?fmt(up[0].d,{weekday:'long',day:'numeric',month:'short'}):'Próximas';
  $('#sort').textContent=sel?'Ver o mês ✕':byPrice?'Por valor':'Por data';
  $('#list').innerHTML=items.map(({s,d})=>row(s,fmt(d,{weekday:'long',day:'numeric',month:'short'}))).join('')||'<p class="sub">Nenhuma cobrança.</p>';
@@ -211,14 +223,15 @@ function go(v){
 }
 function all(){
  const g={};subs.forEach(s=>(g[s.acc||'Sem conta']??=[]).push(s));
- $('#sheet').innerHTML=`<div class="head"><span>Todas as recorrentes</span><button id="x">✕</button></div><p class="sub" style="text-align:left">Um mês normal: <b>${money(sum(subs))}</b></p>`+Object.entries(g).map(([k,a])=>`<h4>${esc(k)}</h4>`+a.map(s=>row(s,'Mensal · dia '+s.day)).join('')).join('');
+ $('#sheet').innerHTML=`<div class="head"><span>Todas as recorrentes</span><button id="x">✕</button></div><p class="sub" style="text-align:left">Média por mês: <b>${money(sum(subs.map(x=>x.freq==='a'?{...x,p:x.p/12}:x)))}</b><br>Por ano: <b>${money(subs.reduce((t,x)=>t+val(x)*(x.freq==='a'?1:12),0))}</b></p>`+Object.entries(g).map(([k,a])=>`<h4>${esc(k)}</h4>`+a.map(s=>row(s,s.freq==='a'?`Dia ${s.day}/${s.mon}`:'Mensal · dia '+s.day)).join('')).join('');
  $('#x').onclick=()=>$('#sheet').close();$('#sheet').showModal();
 }
 function open(s,day){
  edit=s;$('#f').reset();const f=$('#f').elements;
  $('#ft').textContent=s?'Editar assinatura':'Nova assinatura';
  f.n.value=s?.n||'';f.p.value=s?.p??'';f.day.value=s?.day||day||today.getDate();f.acc.value=s?.acc||'';f.c.value=s?.c||'#e8720c';
- $('#del').hidden=!s;$('#del').textContent='Excluir';$('#dlg').showModal();
+ f.freq.value=s?.freq||'m';f.mon.value=s?.mon||view.getMonth()+1;f.cur.value=s?.cur||'BRL';f.rate.value=rate||'';fields();
+ $('#ics').hidden=!s;$('#del').hidden=!s;$('#del').textContent='Excluir';$('#dlg').showModal();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -256,13 +269,45 @@ $('#f').onsubmit=async()=>{
  const f=$('#f').elements,file=f.img.files[0],old=edit;
  let img=old?.img;
  if(file)try{img=await shrink(file)}catch(e){}
- const v={img,paid:old?.paid,acc:f.acc.value.trim(),id:old?old.id:Date.now(),n:f.n.value.trim()||'Sem nome',p:+f.p.value,day:+f.day.value,c:f.c.value};
+ if(f.cur.value==='USD')setRate(+f.rate.value);
+ const v={freq:f.freq.value,mon:+f.mon.value,cur:f.cur.value,img,paid:old?.paid,acc:f.acc.value.trim(),id:old?old.id:Date.now(),n:f.n.value.trim()||'Sem nome',p:+f.p.value,day:+f.day.value,c:f.c.value};
  subs=old?subs.map(s=>s===old?v:s):[...subs,v];sel=null;save();$('#sheet').close();render();
 };
 const paint=l=>{document.documentElement.toggleAttribute('data-l',l);$('#theme').textContent=l?'🌙':'☀️';$('#theme').setAttribute('aria-label',l?'Usar modo escuro':'Usar modo claro')};
 let light=false;try{light=localStorage.getItem('tema')==='claro'}catch(e){}
 paint(light);
 $('#theme').onclick=()=>{light=!light;paint(light);try{localStorage.setItem('tema',light?'claro':'escuro')}catch(e){}};
+function fields(){
+ const f=$('#f').elements,a=f.freq.value==='a',u=f.cur.value==='USD';
+ $('#lm').hidden=!a;f.mon.required=a;$('#lr').hidden=!u;f.rate.required=u;
+}
+$('#f').onchange=fields;
+async function give(name,type,text){
+ const file=new File([text],name,{type});
+ if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();
+}
+$('#exp').onclick=()=>give('assinaturas-backup.json','application/json',JSON.stringify({subs,rate}));
+$('#imp').onclick=()=>$('#impf').click();
+$('#impf').onchange=async e=>{
+ const btn=$('#imp');
+ try{
+  const j=JSON.parse(await e.target.files[0].text());
+  if(!j.subs.every(x=>typeof x.n==='string'&&Number.isFinite(x.p)&&x.day>=1&&x.day<=31&&Number.isFinite(x.id)&&/^#[0-9a-f]{6}$/i.test(x.c)))throw 0;
+  subs=j.subs;setRate(+j.rate||0);$('#cot').value=rate||'';sel=null;save();render();btn.textContent='Importado ✓';
+ }catch(x){btn.textContent='Arquivo inválido'}
+ e.target.value='';
+};
+$('#cot').value=rate||'';
+$('#cot').onchange=e=>{setRate(+e.target.value||0);render()};
+$('#ics').onclick=()=>{
+ const s=edit,z=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+z(d.getMonth()+1)+z(d.getDate());
+ let d;for(let i=0;i<400;i++){d=new Date(today.getFullYear(),today.getMonth(),today.getDate()+i);if(on(d).includes(s))break}
+ const days=s.day>28?`BYMONTHDAY=${Array.from({length:s.day-27},(_,i)=>28+i)};BYSETPOS=-1`:`BYMONTHDAY=${s.day}`;
+ const rule=(s.freq==='a'?`FREQ=YEARLY;BYMONTH=${s.mon};`:'FREQ=MONTHLY;')+days;
+ const name=s.n.replace(/[\\;,\n]/g,' ');
+ give('lembrete.ics','text/calendar',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//assinaturas//PT','BEGIN:VEVENT',`UID:${s.id}@assinaturas`,`DTSTAMP:${ymd(today)}T000000Z`,`DTSTART;VALUE=DATE:${ymd(d)}`,`RRULE:${rule}`,`SUMMARY:Pagar ${name}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:Amanhã vence ${name}`,'TRIGGER:-PT15H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n'));
+};
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
