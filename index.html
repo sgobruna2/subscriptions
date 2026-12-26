@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <title>Assinaturas</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -116,6 +116,8 @@ html[data-l] body::before{content:'';position:fixed;inset:0 0 auto;height:env(sa
 #theme{font-size:20px;margin-left:auto;margin-right:12px}
 select{border:0;border-radius:10px;padding:10px;margin-top:4px;background:var(--chip);color:var(--ink);font:inherit}
 [hidden]{display:none!important}
+*{touch-action:pan-x pan-y}
+html body input,html body select{font-size:16px}
 html{background:var(--bg);min-height:100%}
 </style></head><body>
 <main>
@@ -298,6 +300,7 @@ $('#impf').onchange=async e=>{
  }catch(x){btn.textContent='Arquivo inválido'}
  e.target.value='';
 };
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 $('#add2').onclick=()=>open();
 $('#cot').value=rate||'';
 $('#cot').onchange=e=>{setRate(+e.target.value||0);render()};
